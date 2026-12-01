@@ -1,6 +1,12 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Description: 'CloudFormation template for VPC'
 
+Parameters:
+  KeyName:
+    Description: Name of an existing EC2 KeyPair to enable SSH access to the bastion host
+    Type: AWS::EC2::KeyPair::KeyName
+    Default: bastion
+
 Resources:
 #My VPC
   MyVPC:
@@ -17,7 +23,7 @@ Resources:
   PublicSubnet1A:
     Type: 'AWS::EC2::Subnet'
     Properties:
-      VpcId: !Ref MyVPC
+      VpcId: !Ref 'MyVPC'
       CidrBlock: '172.16.1.0/24'
       AvailabilityZone: !Select [0, !GetAZs '']
       MapPublicIpOnLaunch: true
@@ -29,7 +35,7 @@ Resources:
   AppPrivateSubnet1A:
     Type: 'AWS::EC2::Subnet'
     Properties:
-      VpcId: !Ref MyVPC
+      VpcId: !Ref 'MyVPC'
       CidrBlock: '172.16.2.0/24'
       AvailabilityZone: !Select [0, !GetAZs '']
       Tags:
@@ -40,7 +46,7 @@ Resources:
   DataPrivateSubnet1A:
     Type: 'AWS::EC2::Subnet'
     Properties:
-      VpcId: !Ref MyVPC
+      VpcId: !Ref 'MyVPC'
       CidrBlock: '172.16.3.0/24'
       AvailabilityZone: !Select [0, !GetAZs '']
       Tags:
@@ -51,7 +57,7 @@ Resources:
   PublicSubnet2B:
     Type: 'AWS::EC2::Subnet'
     Properties:
-      VpcId: !Ref MyVPC
+      VpcId: !Ref 'MyVPC'
       CidrBlock: '172.16.4.0/24'
       AvailabilityZone: !Select [1, !GetAZs '']
       MapPublicIpOnLaunch: true
@@ -63,7 +69,7 @@ Resources:
   AppPrivateSubnet2B:
     Type: 'AWS::EC2::Subnet'
     Properties:
-      VpcId: !Ref MyVPC
+      VpcId: !Ref 'MyVPC'
       CidrBlock: '172.16.5.0/24'
       AvailabilityZone: !Select [1, !GetAZs '']
       Tags:
@@ -74,7 +80,7 @@ Resources:
   DataPrivateSubnet2B:
     Type: 'AWS::EC2::Subnet'
     Properties:
-      VpcId: !Ref MyVPC
+      VpcId: !Ref 'MyVPC'
       CidrBlock: '172.16.6.0/24'
       AvailabilityZone: !Select [1, !GetAZs '']
       Tags:
@@ -93,14 +99,14 @@ Resources:
   AttachGateway:
     Type: AWS::EC2::VPCGatewayAttachment
     Properties:
-      VpcId: !Ref MyVPC
+      VpcId: !Ref 'MyVPC'
       InternetGatewayId: !Ref InternetGateway
 
 #Public Route Tables
   PublicRouteTable:
     Type: AWS::EC2::RouteTable
     Properties:
-      VpcId: !Ref MyVPC
+      VpcId: !Ref 'MyVPC'
       Tags:
         - Key: Name
           Value: PublicRouteTable
@@ -121,9 +127,80 @@ Resources:
       SubnetId: !Ref PublicSubnet1A
       RouteTableId: !Ref PublicRouteTable
 
-# Public Subnet 2B Route Table Association
-  PublicSubnet2BRouteTableAssociation:
-    Type: AWS::EC2::SubnetRouteTableAssociation
+# Bastion Host EC2
+  BastionHost:
+    Type: AWS::EC2::Instance
     Properties:
-      SubnetId: !Ref PublicSubnet2B
-      RouteTableId: !Ref PublicRouteTable
+      InstanceType: t3.micro
+      KeyName: !Ref KeyName
+      ImageId: ami-02dae70ab25064279
+      SubnetId: !Ref PublicSubnet1A
+      SecurityGroupIds:
+        - !Ref BastionSG
+      Tags:
+        - Key: Name
+          Value: BastionHost
+
+#BastionSecurityGroup
+  BastionSG:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Enable SSH access
+      VpcId: !Ref 'MyVPC' 
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 22
+          ToPort: 22
+          CidrIp: 24.15.153.224/32
+
+#AppInstance1A
+  AppInstance1A:
+    Type: 'AWS::EC2::Instance'
+    Properties:
+      InstanceType: t3.micro
+      KeyName: bastion
+      ImageId: ami-02dae70ab25064279
+      SubnetId: !Ref AppPrivateSubnet1A
+      SecurityGroupIds:
+        - !Ref AppInstance1ASG
+      Tags:
+        - Key: Name
+          Value: App1
+
+#AppInstance2B
+  AppInstance2B:
+    Type: 'AWS::EC2::Instance'
+    Properties:
+      InstanceType: t3.micro
+      KeyName: bastion
+      ImageId: ami-02dae70ab25064279
+      SubnetId: !Ref AppPrivateSubnet2B
+      SecurityGroupIds:
+        - !Ref AppInstance2BSG
+      Tags:
+        - Key: Name
+          Value: App2
+
+#SecurityGroup App 1A
+  AppInstance1ASG:
+    Type: 'AWS::EC2::SecurityGroup'
+    Properties:
+      GroupDescription: 'Allow SSH access from Bastion'
+      VpcId: !Ref 'MyVPC'
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 22
+          ToPort: 22
+          SourceSecurityGroupId: !Ref BastionSG
+
+#SecurityGroup App 2B
+  AppInstance2BSG:
+    Type: 'AWS::EC2::SecurityGroup'
+    Properties:
+      GroupDescription: 'Allow ICMP Ping from APp1'
+      VpcId: !Ref 'MyVPC'
+      SecurityGroupIngress:
+        - IpProtocol: icmp
+          FromPort: -1
+          ToPort: -1
+          SourceSecurityGroupId: !Ref AppInstance1ASG
