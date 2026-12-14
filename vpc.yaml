@@ -131,9 +131,9 @@ Resources:
   BastionHost:
     Type: AWS::EC2::Instance
     Properties:
-      InstanceType: t3.micro
+      InstanceType: t2.nano
       KeyName: !Ref KeyName
-      ImageId: ami-02dae70ab25064279
+      ImageId: ami-0b9bd69e87a478f7d
       SubnetId: !Ref PublicSubnet1A
       SecurityGroupIds:
         - !Ref BastionSG
@@ -157,9 +157,9 @@ Resources:
   AppInstance1A:
     Type: 'AWS::EC2::Instance'
     Properties:
-      InstanceType: t3.micro
+      InstanceType: t2.nano
       KeyName: bastion
-      ImageId: ami-02dae70ab25064279
+      ImageId: ami-0b9bd69e87a478f7d
       SubnetId: !Ref AppPrivateSubnet1A
       SecurityGroupIds:
         - !Ref AppInstance1ASG
@@ -171,9 +171,9 @@ Resources:
   AppInstance2B:
     Type: 'AWS::EC2::Instance'
     Properties:
-      InstanceType: t3.micro
+      InstanceType: t2.nano
       KeyName: bastion
-      ImageId: ami-02dae70ab25064279
+      ImageId: ami-0b9bd69e87a478f7d
       SubnetId: !Ref AppPrivateSubnet2B
       SecurityGroupIds:
         - !Ref AppInstance2BSG
